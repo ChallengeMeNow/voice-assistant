@@ -157,12 +157,12 @@ describe("refreshProfile", () => {
     for (let k = 0; k < 60; k++) {
       files[`t${String(k).padStart(2, "0")}.md`] = topic(`Téma ${k}`, Array.from({ length: 5 }, (_, i) => `Tvrdenie ${i} témy ${k} s dlhším popisom správania. [isté] „c“ (chat, 2026-02-01)`));
     }
-    files["zz-slabiny.md"] = topic("Slabiny", ["Odkladá faktúry. [pravdepodobné] „x“ (chat, 2026-02-01)", "zatiaľ nedostatok dôkazov o delegovaní"]);
+    files["zz-slabiny.md"] = topic("Slabiny", ["Zabúda zalievať kvety. [pravdepodobné] „x“ (chat, 2026-02-01)", "zatiaľ nedostatok dôkazov o delegovaní"]);
     const { store } = fakeStore(files);
     const r = await refreshProfile(store);
     const p = await prof(store);
     expect(p).toContain("## Slabiny");
-    expect(p).toContain("Odkladá faktúry.");
+    expect(p).toContain("Zabúda zalievať kvety.");
     expect(r.omittedTopics).not.toContain("Slabiny");
     expect(p.length).toBeLessThanOrEqual(PROFILE_MAX_CHARS);
   });
@@ -187,14 +187,14 @@ describe("refreshProfile", () => {
   it("pri strope má zastúpenie každá téma, aj keď má menej istých tvrdení", async () => {
     const many = Array.from({ length: 200 }, (_, i) => `Silná stránka ${i} s dlhším popisom, aby zabrala miesto. [isté] „c${i}“ (chat, 2026-02-01)`);
     const { store } = fakeStore({
-      "limity.md": topic("Limity", ["Odkladá faktúry. [pravdepodobné] „x“ (chat, 2026-02-01)"]),
+      "limity.md": topic("Limity", ["Zabúda zalievať kvety. [pravdepodobné] „x“ (chat, 2026-02-01)"]),
       "silne.md": topic("Silné stránky", many),
     });
     const r = await refreshProfile(store);
     expect(r.truncated).toBe(true);
     const p = await prof(store);
     expect(p).toContain("## Limity");
-    expect(p).toContain("Odkladá faktúry.");
+    expect(p).toContain("Zabúda zalievať kvety.");
     expect(p).toContain("skrátený");
     expect(p.length).toBeLessThanOrEqual(PROFILE_MAX_CHARS);
     expect(r.omittedTopics).toEqual([]);
