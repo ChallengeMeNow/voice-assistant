@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zásady ochrany súkromia — JARVIS</title>
+<link rel="icon" href="/jarvis-logo.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/jarvis-logo.svg" alt="">
+    <div>
+      <h1>Zásady ochrany súkromia</h1>
+      <p class="sub">JARVIS — osobný hlasový asistent · platné od 7. 12. 2026</p>
+    </div>
+  </header>
+
+  <div class="card note">
+    Aplikácia má <strong>jedného používateľa</strong> — svojho autora. Pristupuje
+    výhradne k jeho vlastným účtom, na základe jeho vlastného súhlasu. Nezbiera údaje iných osôb
+    a nedá sa do nej zaregistrovať.
+  </div>
+
+  <h2>Ku ktorým údajom pristupuje</h2>
+  <table>
+    <tr><th>Oprávnenie</th><th>Na čo sa používa</th></tr>
+    <tr><td><code>gmail.modify</code></td><td>Čítanie neprečítaných a vyhľadaných správ, označovanie prečítané/neprečítané, príprava konceptov.</td></tr>
+    <tr><td><code>gmail.send</code></td><td>Odoslanie e-mailu, ktorý používateľ sám nadiktoval a potvrdil.</td></tr>
+    <tr><td><code>calendar.events</code></td><td>Výpis udalostí a založenie novej udalosti.</td></tr>
+    <tr><td><code>chat.spaces.readonly</code></td><td>Výpis miestností v Google Chate a zmienok o používateľovi.</td></tr>
+    <tr><td><code>chat.messages</code></td><td>Čítanie správ a odoslanie odpovede, ktorú používateľ potvrdil.</td></tr>
+    <tr><td><code>documents</code></td><td>Pripísanie poznámky do jedného dokumentu, ktorý na to slúži.</td></tr>
+  </table>
+  <p>Údaje sa používajú <strong>výhradne na vykonanie povelu, ktorý používateľ práve vyslovil</strong>. Na nič iné.</p>
+
+  <h2>Komu sa údaje dostanú</h2>
+  <p>Na spracovanie povelu je nutné poslať časť údajov poskytovateľom, bez ktorých by asistent nefungoval:</p>
+  <table>
+    <tr><th>Komu</th><th>Čo a prečo</th></tr>
+    <tr><td>Anthropic</td><td>Text povelu a výsledky nástrojov (teda aj obsah e-mailov či správ, ktorých sa povel týka) — jazykový model rozhoduje, ktorý nástroj zavolať a formuluje odpoveď.</td></tr>
+    <tr><td>ElevenLabs</td><td>Nahrávka hlasu na prepis do textu a text odpovede na prevod do reči.</td></tr>
+    <tr><td>Upstash</td><td>Krátkodobé uloženie histórie rozhovoru a rozpracovaných odpovedí (podrobnosti nižšie).</td></tr>
+    <tr><td>Vercel</td><td>Prevádzka serverovej funkcie a jej prevádzkové logy.</td></tr>
+    <tr><td>Todoist, GitHub</td><td>Len tie údaje, ktoré tam používateľ sám povelom pošle.</td></tr>
+  </table>
+  <p>
+    Údaje sa <strong>nepredávajú</strong>, nepoužívajú sa na reklamu ani profilovanie a neposkytujú
+    sa nikomu ďalšiemu. Nakladanie s nimi u uvedených poskytovateľov sa riadi ich vlastnými
+    podmienkami.
+  </p>
+
+  <h2>Ako dlho sa uchovávajú</h2>
+  <table>
+    <tr><th>Čo</th><th>Ako dlho</th></tr>
+    <tr><td>História rozhovoru (posledných 20 ťahov)</td><td>Uložená v Upstash <strong>bez časového obmedzenia</strong>; staršie ťahy sa priebežne prepisujú novšími.</td></tr>
+    <tr><td>Rozpracovaná odpoveď do Chatu</td><td>15 minút.</td></tr>
+    <tr><td>Povel čakajúci na spracovanie a jeho výsledok</td><td>10 minút.</td></tr>
+    <tr><td>Obsah e-mailov, udalostí a správ</td><td><strong>Neukladá sa.</strong> Číta sa pri vykonaní povelu a zahodí sa.</td></tr>
+  </table>
+
+  <h2>Limited Use — vyhlásenie pre Google</h2>
+  <p>
+    Používanie údajov získaných z Google API touto aplikáciou sa riadi
+    <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
+    vrátane požiadaviek <em>Limited Use</em>. Údaje sa používajú iba na poskytnutie funkcií viditeľných
+    používateľovi, neprenášajú sa tretím stranám okrem prípadov nevyhnutných na poskytnutie týchto funkcií
+    (uvedené vyššie), nepoužívajú sa na reklamu a nečíta ich žiadna osoba okrem samotného používateľa.
+  </p>
+
+  <h2>Ako prístup odvolať</h2>
+  <p>
+    Kedykoľvek na <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>
+    — odvolaním prístupu aplikácia okamžite stratí možnosť pracovať s údajmi.
+  </p>
+
+  <h2>Kontakt</h2>
+  <p><a href="mailto:you@example.com">you@example.com</a></p>
+
+  <hr>
+  <h2>English summary</h2>
+  <p>
+    Single-user personal assistant; the only user is its author, accessing their own accounts.
+    Google data (Gmail, Calendar, Chat, Docs) is used solely to carry out voice commands the user
+    issues. Command text and tool results are processed by Anthropic's model; speech is transcribed
+    and synthesised by ElevenLabs; short-lived state is kept in Upstash; the app runs on Vercel.
+    No data is sold, used for advertising, or shared beyond these providers. Message content is not
+    stored; conversation history (last 20 turns) is kept in Upstash. Use of Google API data adheres
+    to the Google API Services User Data Policy, including the Limited Use requirements.
+    Access can be revoked at any time at myaccount.google.com/connections.
+    Contact: you@example.com
+  </p>
+
+  <footer><a href="/">← Späť</a></footer>
+</div>
+</body>
+</html>

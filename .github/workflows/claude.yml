@@ -1,0 +1,33 @@
+# Claude Code v GitHub Actions — reaguje na @claude v issues/komentároch.
+# Hlasový asistent zakladá issues cez code_task; Claude tu spraví zmeny a otvorí PR.
+# Vyžaduje repo secret ANTHROPIC_API_KEY (Settings → Secrets and variables → Actions).
+name: Claude Code
+
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [opened]
+
+jobs:
+  claude:
+    # Bez vlastnej `if` podmienky — claude-code-action si trigger frázu '@claude' deteguje sama
+    # (a bez nej sa hneď ukončí). Vlastné podmienky sa tu vyhodnocovali ako false → job sa preskakoval.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      # v1 pripnuté na commit SHA (immutable — supply-chain ochrana)
+      - uses: anthropics/claude-code-action@dbc81e0e80e01dd6d69f47ec92fc4f4825196d26 # v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Sonnet namiesto default (Opus-triedy) — pri bežných úlohách ~5x lacnejší.
+          # Na náročný refaktor sa dá dočasne prepnúť na claude-opus-5.
+          claude_args: "--model claude-sonnet-5"

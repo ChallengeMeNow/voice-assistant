@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<title>JARVIS — sonda</title>
+<style>
+  :root { --c1:#5ce6ff; --bg0:#030a12; --bg1:#071320; --bg2:#0d2233; --ln:#1b4057; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#05080d; color:#e3f1f8; padding:26px 30px 50px;
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  .lab { font-size:11px; letter-spacing:.09em; text-transform:uppercase; opacity:.5; margin:0 0 9px; }
+  .row { display:flex; gap:24px; flex-wrap:wrap; align-items:flex-start; margin-bottom:28px; }
+  .sm { width:168px; height:168px; border-radius:22px; position:relative; overflow:hidden;
+    border:1px solid var(--ln); background:radial-gradient(120% 120% at 50% 12%, var(--bg2), var(--bg0)); }
+  .sm canvas { position:absolute; left:50%; top:13px; transform:translateX(-50%); }
+  .sm .tag { position:absolute; left:13px; top:11px; font-size:9.5px; letter-spacing:.14em;
+    text-transform:uppercase; opacity:.42; }
+  .sm .meta { position:absolute; left:13px; right:13px; bottom:11px; font-size:10.5px; opacity:.8; line-height:1.5; }
+  .sm .meta b { color:var(--c1); font-weight:600; }
+  .big { border:1px solid var(--ln); border-radius:20px; overflow:hidden; width:100%; max-width:620px;
+    background:linear-gradient(180deg,var(--bg2),var(--bg0)); }
+  .big .hd { display:flex; align-items:center; gap:16px; padding:14px 18px; border-bottom:1px solid var(--ln); }
+  .big .hd h4 { margin:0; font-size:15px; } .big .hd p { margin:3px 0 0; font-size:11.5px; opacity:.62; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--ln); }
+  .cell { background:var(--bg1); padding:13px 16px; min-height:96px; }
+  .cell h5 { margin:0 0 7px; font-size:10px; letter-spacing:.11em; text-transform:uppercase; opacity:.5; }
+  .cell .n { font-size:20px; font-weight:600; color:var(--c1); }
+  .cell ul { margin:6px 0 0; padding:0; list-style:none; font-size:11.5px; line-height:1.8; }
+  .cell li { display:flex; justify-content:space-between; gap:12px; }
+  .cell li em { font-style:normal; opacity:.58; font-variant-numeric:tabular-nums; }
+  .cell .none { font-size:11.5px; opacity:.45; }
+  .ctr { display:flex; gap:10px; margin:0 0 22px; align-items:center; flex-wrap:wrap; }
+  .ctr button { background:var(--bg1); border:1px solid var(--ln); color:#d7eef7; border-radius:10px;
+    padding:8px 15px; font-size:12.5px; cursor:pointer; }
+  .ctr button.on { border-color:var(--c1); color:#fff; }
+  .foot { margin-top:14px; font-size:10.5px; opacity:.4; }
+</style>
+</head>
+<body>
+
+<div class="ctr">
+  <span class="lab" style="margin:0">Stav „hovorí" sa v sonde prepína ručne — Mac zvuk nevidí</span>
+  <button id="say">Zapnúť „hovorí"</button>
+</div>
+
+<p class="lab">Malý widget</p>
+<div class="row">
+  <div class="sm">
+    <div class="tag">Jarvis</div>
+    <canvas id="orbS" width="152" height="104"></canvas>
+    <div class="meta"><b id="stateS">…</b><br><span id="smallS">načítavam</span></div>
+  </div>
+</div>
+
+<p class="lab">Rozbalené</p>
+<div class="row">
+  <div class="big">
+    <div class="hd">
+      <canvas id="orbB" width="130" height="118"></canvas>
+      <div><h4 id="headB">Načítavam</h4><p id="subB">pripájam sa na /stav</p></div>
+    </div>
+    <div class="grid">
+      <div class="cell"><h5>Čo o tebe viem</h5><div id="topics"></div></div>
+      <div class="cell"><h5>Spracované</h5><div id="processed"></div></div>
+      <div class="cell" style="grid-column:1 / -1"><h5>Na čom dnes pracujeme</h5><div id="repos"></div></div>
+    </div>
+  </div>
+</div>
+<p class="foot" id="foot"></p>
+
+<script>
+(function () {
+  var N = 520, TAU = 6.283185307, pts = [];
+  for (var i = 0; i < N; i++) {
+    var y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(Math.max(0, 1 - y * y)), th = i * 2.399963229728653;
+    pts.push([Math.cos(th) * r, y, Math.sin(th) * r]);
+  }
+  function noise(x, y, z, t) {
+    return Math.sin(x*2.1+t)*Math.cos(y*1.7-t*0.8) + Math.sin(z*2.6+t*1.3)*0.7 + Math.sin((x+y+z)*1.4+t*0.5)*0.5;
+  }
+  function ripple(x, y, z, t) {
+    return Math.sin(x*6.3-t*2.2)*Math.sin(y*5.1+t*1.7) + Math.cos(z*7.4+t*2.6)*0.6;
+  }
+  function band(t, i) { return 0.5 + 0.5*Math.sin(t*(1.7+i*1.3)+i*2.1)*Math.sin(t*(0.6+i*0.4)+i); }
+  var BARS = 44, seedA = [], seedB = [], seedC = [], spec = new Float32Array(BARS);
+  for (var s = 0; s < BARS; s++) { seedA.push(1.7+(s%7)*0.9); seedB.push(2.9+(s%5)*1.4); seedC.push(s*1.37); }
+  function spectrum(t) {
+    for (var s = 0; s < BARS; s++) {
+      var v = Math.sin(t*seedA[s]+seedC[s]) * Math.sin(t*seedB[s]*0.5+seedC[s]*0.7);
+      spec[s] = Math.pow(Math.abs(v), 1.7);
+    }
+  }
+  var MODES = {
+    pokoj:   { amp:.23, wave:0,   flow:.85, spin:.16, breathe:.035, rings:0,   teeth:0,   pr:.80, glow:.85 },
+    pracuje: { amp:.52, wave:.16, flow:1.9, spin:.34, breathe:.050, rings:0,   teeth:0,   pr:1.00, glow:1.10 },
+    hovori:  { amp:.05, wave:0,   flow:.35, spin:.10, breathe:.020, rings:.14, teeth:.42, pr:.90, glow:1.15 }
+  };
+  var mode = "pokoj";
+  function mk(cv) {
+    var ctx = cv.getContext('2d'), W = cv.width, H = cv.height, R = Math.min(W,H)*0.325;
+    function frame(ms) {
+      var t = ms/1000, m = MODES[mode] || MODES.pokoj;
+      ctx.clearRect(0,0,W,H);
+      var breath = Math.sin(t*2.4)*m.breathe, ca = Math.cos(t*m.spin), sa = Math.sin(t*m.spin);
+      var a0 = band(t,0), a1 = band(t,1), a2 = band(t,2);
+      if (m.teeth) spectrum(t);
+      var out = [];
+      for (var i = 0; i < N; i++) {
+        var p = pts[i], x = p[0], y = p[1], z = p[2];
+        var rx = x*ca - z*sa, rz = x*sa + z*ca;
+        var rr = 1 + noise(x,y,z,t*m.flow)*m.amp + breath;
+        if (m.wave) rr += ripple(x,y,z,t*m.flow)*m.wave;
+        var rho = Math.sqrt(rx*rx + y*y);
+        if (m.rings) rr += m.rings*(Math.sin(rho*9-t*7)*a0 + Math.sin(rho*15-t*11)*a1*0.55 + Math.sin(rho*5-t*4.2)*a2*0.75)*(0.35+0.65*rho);
+        if (m.teeth) {
+          var ang = Math.atan2(y, rx); if (ang < 0) ang += TAU;
+          var fb = ang/TAU*BARS, b0 = Math.floor(fb)%BARS, fr = fb - Math.floor(fb), b1 = (b0+1)%BARS;
+          rr += m.teeth*(spec[b0]*(1-fr) + spec[b1]*fr)*Math.pow(rho, 3.2);
+        }
+        out.push([W/2 + rx*R*rr, H/2 + y*R*rr, rz, rr]);
+      }
+      out.sort(function (a,b) { return a[2]-b[2]; });
+      for (var j = 0; j < out.length; j++) {
+        var o = out[j], d = (o[2]+1)/2, persp = 1.9/(1.9+o[2]);
+        var far = Math.min(1.8, Math.max(0.6, o[3]));
+        var al = Math.min(1, (0.22 + d*0.78)*m.glow*(0.72 + 0.4*(far-0.6)));
+        ctx.beginPath();
+        ctx.arc(o[0], o[1], (0.6 + d*1.35)*persp*m.pr, 0, TAU);
+        ctx.fillStyle = 'rgba(' + Math.round(175+d*80) + ',' + Math.round(240+d*15) + ',255,' + al.toFixed(3) + ')';
+        ctx.fill();
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  mk(document.getElementById('orbS'));
+  mk(document.getElementById('orbB'));
+
+  var say = false;
+  document.getElementById('say').addEventListener('click', function (e) {
+    say = !say;
+    e.currentTarget.classList.toggle('on', say);
+    e.currentTarget.textContent = say ? 'Vypnúť „hovorí"' : 'Zapnúť „hovorí"';
+    load();
+  });
+
+  var LABEL = { pokoj: 'Čaká', pracuje: 'Pracuje', hovori: 'Hovorí' };
+  var el = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>]/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;' }[c]; }); };
+
+  var note = function (t) { return '<div class="none">' + esc(t) + '</div>'; };
+
+  // Pole, ktoré v odpovedi chýba, sa NEVYKRESLÍ — nenahrádza sa nulou ani odhadom.
+  // A veta "zatiaľ nič" smie padnúť IBA pri zmeranej nule (prázdne pole), nikdy pri chýbajúcom
+  // poli: inak by sa "nepozrel som sa" čítalo ako meranie. Dôvod ide na obrazovku tak, ako prišiel.
+  function render(d) {
+    mode = d.state;
+    el('stateS').textContent = LABEL[d.state] || d.state;
+    var bits = [];
+    if (d.topics) bits.push(d.topics.length + ' tém');
+    if (d.processed) bits.push(d.processed.reduce(function (a, p) { return a + p.done; }, 0) + ' položiek');
+    el('smallS').textContent = bits.join(' · ') || '—';
+    el('headB').textContent = LABEL[d.state] || d.state;
+    el('subB').textContent = d.lastBatchAt
+      ? 'posledná dávka ' + new Date(d.lastBatchAt).toLocaleString('sk-SK')
+      : (d.processedError ? 'stav dávky neznámy' : 'zatiaľ žiadna dávka');
+
+    el('topics').innerHTML = d.topics
+      ? (d.topics.length ? '<div class="n">' + d.topics.length + '</div><ul>' + d.topics.map(function (t) { return '<li><span>' + esc(t) + '</span></li>'; }).join('') + '</ul>'
+                         : '<div class="none">Znalostná báza je zatiaľ prázdna.</div>')
+      : '<div class="none">' + esc(d.topicsError || 'Témy sa nepodarilo načítať.') + '</div>';
+
+    el('processed').innerHTML = !d.processed
+      ? note(d.processedError || 'Postup sa nepodarilo prečítať.')
+      : (d.processed.length
+          ? '<div class="n">' + d.processed.reduce(function (a, p) { return a + p.done; }, 0) + '</div><ul>' +
+            d.processed.map(function (p) { return '<li><span>' + esc(p.source) + '</span><em>' + p.done + '</em></li>'; }).join('') + '</ul>'
+          : (d.processedError ? '' : note('Zatiaľ nič spracované.'))) +
+        (d.processed.length && d.processedError ? note(d.processedError) : '') +
+        (!d.processed.length && d.processedError ? note(d.processedError) : '');
+
+    el('repos').innerHTML = !d.repos
+      ? note(d.reposError || 'Sken sa nepodaril.')
+      : (d.repos.length
+          ? '<ul>' + d.repos.map(function (r) {
+              return '<li><span>' + esc(r.name) + '</span><em>' + (r.dirty ? r.dirty + ' zmien' : 'čisté') + '</em></li>';
+            }).join('') + '</ul>'
+          : note('Dnes sa zatiaľ nikde necommitovalo.')) +
+        (d.reposError ? note(d.reposError) : '');
+
+    el('foot').textContent = 'stav z ' + d.localDir + ' · ' + new Date(d.takenAt).toLocaleTimeString('sk-SK');
+  }
+
+  function load() {
+    fetch('/stav' + (say ? '?hovori=1' : ''))
+      .then(function (r) { return r.json(); })
+      .then(render)
+      .catch(function () { el('subB').textContent = 'endpoint neodpovedá'; });
+  }
+  load();
+  setInterval(load, 2000);
+})();
+</script>
+</body>
+</html>

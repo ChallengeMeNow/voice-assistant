@@ -1,0 +1,15 @@
+{
+  "_comment": "Konfiguracia MCP servera pre destilaciu znalostnej bazy. Argumenty claude (--tools \"\" atd.) sem NEPATRIA: sklada ich buildLockedClaudeArgs v mac/claude-runner.ts. Cesta k serveru je relativna ku cwd = koren repa. Server nacita davku {subject, items} zo suboru, ktoreho cesta je v env KB_BATCH_FILE.",
+  "mcpServers": {
+    "kb": {
+      "command": "npx",
+      "args": [
+        "tsx",
+        "mac/kb-mcp-server.ts"
+      ],
+      "env": {
+        "KB_BATCH_FILE": "${KB_BATCH_FILE}"
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+node_modules
+dist
+
+# izolované worktree priestory (nepatria do repa)
+.worktrees/
+
+# SDD pracovný priestor (ledger, briefy, reporty, review balíčky) — nepatrí do repa
+.superpowers/
+
+# Vercel CLI link (lokálne, nepatrí do repa)
+.vercel/
+
+# tajomstvá — vzor premenných (.env.example) ostáva sledovaný
+.env*
+!.env.example
+
+# build appky (esbuild výstup)
+dist-app/

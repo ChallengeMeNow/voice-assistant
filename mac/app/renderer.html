@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<title>JARVIS</title>
+<style>
+  :root { --c1:#5ce6ff; --bg0:#030a12; --bg1:#071320; --bg2:#0d2233; --ln:#1b4057; }
+  * { box-sizing:border-box; }
+  /* Okno je priehľadné (transparent: true) — body MUSÍ byť priehľadné, inak guľa sedí v tmavom
+     štvorci (zmerané v úlohe 1: nepriehľadné body = RGB snímka, priehľadné = RGBA). */
+  html, body { background: transparent; }
+  button, a, input, select, textarea, [role="button"] { -webkit-app-region: no-drag; }
+  body { margin:0; color:#e3f1f8; overflow:hidden;
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  .lab { font-size:11px; letter-spacing:.09em; text-transform:uppercase; opacity:.5; margin:0 0 9px; }
+  /* Zložený stav (okno 170x170): iba guľa. Rozbalený (520x720): panel. Rozhoduje šírka okna. */
+  #orbS { display:block; width:170px; height:170px; }
+  #panel { display:none; }
+  @media (min-width: 400px) {
+    #orbS { display:none; }
+    #panel { display:block; position:relative; padding:14px; height:100vh; }
+  }
+  /* Rozbalenie podľa miesta: guľa stojí na obrazovke tam, kde bola, a panel vyrastie vedľa nej.
+     Hlavný proces pošle kvadrant (v ktorom rohu okna guľa sedí) → trieda na body. Guľa je 170×170
+     v rohu okna, teda presne na mieste zloženej gule; hlavička s ňou je pri hornom okraji okna
+     (t*) alebo pri dolnom (b*) a obsah panelu sa jej vyhýba (164 px = 170 − okraj 14 + 8). */
+  #orbB { position:absolute; z-index:2; width:170px; height:170px; }
+  body.q-tl #orbB { left:0; top:0; }
+  body.q-tr #orbB { right:0; top:0; }
+  body.q-bl #orbB { left:0; bottom:0; }
+  body.q-br #orbB { right:0; bottom:0; }
+  body.q-bl .hd, body.q-br .hd { order:2; border-bottom:0; border-top:1px solid var(--ln); }
+  body.q-bl .grid, body.q-br .grid { order:1; }
+  body.q-bl .foot, body.q-br .foot { order:0; border-top:0; border-bottom:1px solid var(--ln); }
+  body.q-tl .hd, body.q-bl .hd { padding-left:164px; }
+  body.q-tr .hd, body.q-br .hd { padding-right:164px; justify-content:flex-end; text-align:right; }
+  .big { border:1px solid var(--ln); border-radius:20px; overflow:hidden; width:100%; height:100%;
+    display:flex; flex-direction:column;
+    background:linear-gradient(180deg,var(--bg2),var(--bg0)); }
+  .big .hd { display:flex; align-items:center; gap:16px; padding:14px 18px; min-height:156px; flex:none; border-bottom:1px solid var(--ln); }
+  .big .hd h4 { margin:0; font-size:15px; } .big .hd p { margin:3px 0 0; font-size:11.5px; opacity:.62; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; grid-template-rows:auto 1fr; gap:1px; background:var(--ln); flex:1; }
+  .cell { background:var(--bg1); padding:13px 16px; min-height:96px; overflow-y:auto; }
+  .cell h5 { margin:0 0 7px; font-size:10px; letter-spacing:.11em; text-transform:uppercase; opacity:.5; }
+  .cell .n { font-size:20px; font-weight:600; color:var(--c1); }
+  .cell ul { margin:6px 0 0; padding:0; list-style:none; font-size:11.5px; line-height:1.8; }
+  .cell li { display:flex; justify-content:space-between; gap:12px; }
+  .cell li em { font-style:normal; opacity:.58; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .cell li small { opacity:.7; margin-left:6px; }
+  .cell .none { font-size:11.5px; opacity:.45; }
+  .cell .age { font-size:10px; opacity:.4; margin-top:8px; }
+  .foot { margin:0; padding:9px 16px; font-size:10.5px; opacity:.45; border-top:1px solid var(--ln); background:var(--bg0); }
+</style>
+</head>
+<body class="q-tl">
+
+<!-- Ťahanie okna (úloha 2): #drag pokrýva celé okno a pravidlo no-drag hore musí zostať —
+     bez nich sa guľa nedá ťahať a žiadny test to nezachytí. V paneli nie je nič interaktívne. -->
+<div id="drag" style="-webkit-app-region:drag;position:fixed;inset:0;z-index:-1"></div>
+
+<canvas id="orbS" width="170" height="170"></canvas>
+
+<div id="panel">
+  <canvas id="orbB" width="170" height="170"></canvas>
+  <div class="big">
+    <div class="hd">
+      <div><h4 id="headB">Načítavam</h4><p id="subB">čakám na prvý stav</p></div>
+    </div>
+    <div class="grid">
+      <div class="cell"><h5>Čo o tebe viem</h5><div id="topics"></div></div>
+      <div class="cell"><h5>Spracované</h5><div id="processed"></div></div>
+      <div class="cell" style="grid-column:1 / -1"><h5>Na čom dnes pracujeme</h5><div id="repos"></div></div>
+    </div>
+    <p class="foot" id="foot"></p>
+  </div>
+</div>
+
+<script src="labels.js"></script>
+<script>
+// Pravý klik → kontextové menu v hlavnom procese. Žiadny nový prvok ani zásah do #drag.
+window.addEventListener('contextmenu', function (e) { e.preventDefault(); window.jarvis.menu(); });
+(function () {
+  var N = 520, TAU = 6.283185307, pts = [];
+  for (var i = 0; i < N; i++) {
+    var y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(Math.max(0, 1 - y * y)), th = i * 2.399963229728653;
+    pts.push([Math.cos(th) * r, y, Math.sin(th) * r]);
+  }
+  function noise(x, y, z, t) {
+    return Math.sin(x*2.1+t)*Math.cos(y*1.7-t*0.8) + Math.sin(z*2.6+t*1.3)*0.7 + Math.sin((x+y+z)*1.4+t*0.5)*0.5;
+  }
+  function ripple(x, y, z, t) {
+    return Math.sin(x*6.3-t*2.2)*Math.sin(y*5.1+t*1.7) + Math.cos(z*7.4+t*2.6)*0.6;
+  }
+  function band(t, i) { return 0.5 + 0.5*Math.sin(t*(1.7+i*1.3)+i*2.1)*Math.sin(t*(0.6+i*0.4)+i); }
+  var BARS = 44, seedA = [], seedB = [], seedC = [], spec = new Float32Array(BARS);
+  for (var s = 0; s < BARS; s++) { seedA.push(1.7+(s%7)*0.9); seedB.push(2.9+(s%5)*1.4); seedC.push(s*1.37); }
+  function spectrum(t) {
+    for (var s = 0; s < BARS; s++) {
+      var v = Math.sin(t*seedA[s]+seedC[s]) * Math.sin(t*seedB[s]*0.5+seedC[s]*0.7);
+      spec[s] = Math.pow(Math.abs(v), 1.7);
+    }
+  }
+  var MODES = {
+    pokoj:   { amp:.23, wave:0,   flow:.85, spin:.16, breathe:.035, rings:0,   teeth:0,   pr:.80, glow:.85 },
+    pracuje: { amp:.52, wave:.16, flow:1.9, spin:.34, breathe:.050, rings:0,   teeth:0,   pr:1.00, glow:1.10 },
+    hovori:  { amp:.05, wave:0,   flow:.35, spin:.10, breathe:.020, rings:.14, teeth:.42, pr:.90, glow:1.15 }
+  };
+  var mode = "pokoj";
+  function mk(cv) {
+    var ctx = cv.getContext('2d'), W = cv.width, H = cv.height, R = Math.min(W,H)*0.325;
+    function draw(ms) {
+      var t = ms/1000, m = MODES[mode] || MODES.pokoj;
+      ctx.clearRect(0,0,W,H);
+      var breath = Math.sin(t*2.4)*m.breathe, ca = Math.cos(t*m.spin), sa = Math.sin(t*m.spin);
+      var a0 = band(t,0), a1 = band(t,1), a2 = band(t,2);
+      if (m.teeth) spectrum(t);
+      var out = [];
+      for (var i = 0; i < N; i++) {
+        var p = pts[i], x = p[0], y = p[1], z = p[2];
+        var rx = x*ca - z*sa, rz = x*sa + z*ca;
+        var rr = 1 + noise(x,y,z,t*m.flow)*m.amp + breath;
+        if (m.wave) rr += ripple(x,y,z,t*m.flow)*m.wave;
+        var rho = Math.sqrt(rx*rx + y*y);
+        if (m.rings) rr += m.rings*(Math.sin(rho*9-t*7)*a0 + Math.sin(rho*15-t*11)*a1*0.55 + Math.sin(rho*5-t*4.2)*a2*0.75)*(0.35+0.65*rho);
+        if (m.teeth) {
+          var ang = Math.atan2(y, rx); if (ang < 0) ang += TAU;
+          var fb = ang/TAU*BARS, b0 = Math.floor(fb)%BARS, fr = fb - Math.floor(fb), b1 = (b0+1)%BARS;
+          rr += m.teeth*(spec[b0]*(1-fr) + spec[b1]*fr)*Math.pow(rho, 3.2);
+        }
+        out.push([W/2 + rx*R*rr, H/2 + y*R*rr, rz, rr]);
+      }
+      out.sort(function (a,b) { return a[2]-b[2]; });
+      for (var j = 0; j < out.length; j++) {
+        var o = out[j], d = (o[2]+1)/2, persp = 1.9/(1.9+o[2]);
+        var far = Math.min(1.8, Math.max(0.6, o[3]));
+        var al = Math.min(1, (0.22 + d*0.78)*m.glow*(0.72 + 0.4*(far-0.6)));
+        ctx.beginPath();
+        ctx.arc(o[0], o[1], (0.6 + d*1.35)*persp*m.pr, 0, TAU);
+        ctx.fillStyle = 'rgba(' + Math.round(175+d*80) + ',' + Math.round(240+d*15) + ',255,' + al.toFixed(3) + ')';
+        ctx.fill();
+      }
+    }
+    return draw;
+  }
+  var drawS = mk(document.getElementById('orbS'));
+  var drawB = mk(document.getElementById('orbB'));
+  var paused = false; // hlavný proces: zamknutá obrazovka / uspatý Mac — nič sa nekreslí
+  var raf = 0, lastS = -Infinity, lastB = -Infinity;
+  // Každý canvas má vlastnú frekvenciu: zložená guľa 30 fps, guľa v rozbalenom paneli 60 (labels.ts).
+  // Skrytý canvas sa nekreslí.
+  function loop(ms) {
+    var cs = document.getElementById('orbS'), cb = document.getElementById('orbB');
+    if (cs.offsetParent !== null && JarvisLabels.snimokJeNaRade(ms, lastS, JarvisLabels.FPS_ZLOZENA)) { lastS = ms; drawS(ms); }
+    if (cb.offsetParent !== null && JarvisLabels.snimokJeNaRade(ms, lastB, JarvisLabels.FPS_ROZBALENA)) { lastB = ms; drawB(ms); }
+    raf = requestAnimationFrame(loop);
+  }
+  // Animácia stojí, kým je okno skryté (document.hidden) alebo hlavný proces hlási pauzu, a po návrate sa rozbehne.
+  function syncAnim() {
+    if (document.hidden || paused) { cancelAnimationFrame(raf); raf = 0; }
+    else if (!raf) raf = requestAnimationFrame(loop);
+  }
+  document.addEventListener('visibilitychange', syncAnim);
+  syncAnim();
+  window.jarvis.onPauza(function (p) { paused = !!p; syncAnim(); });
+  // Kvadrant z hlavného procesu (posiela sa pred zmenou veľkosti okna). Neznáma hodnota sa ignoruje.
+  window.jarvis.onRozlozenie(function (q) {
+    if (['tl', 'tr', 'bl', 'br'].indexOf(q) >= 0) document.body.className = 'q-' + q;
+  });
+
+  var L = window.JarvisLabels;
+  var LABEL = { pokoj: 'Čaká', pracuje: 'Pracuje', hovori: 'Hovorí' };
+  var el = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>]/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;' }[c]; }); };
+  var note = function (t) { return '<div class="none">' + esc(t) + '</div>'; };
+  var age = function (label, iso, now) { return iso ? '<div class="age">' + label + ' ' + esc(L.predChvilou(iso, now)) + '</div>' : ''; };
+
+  // Logika poctivosti (ponechanie poslednej zmeranej skupiny, trojstavové témy, orezanie zoznamu)
+  // žije v labels.ts a je testovaná — tu sa iba kreslí.
+  var cur = { state: 'pokoj', takenAt: new Date().toISOString(), localDir: '' };
+  var more = function (o) { return o.dalsich ? '<div class="none">' + esc(o.dalsich) + '</div>' : ''; };
+
+  function render(d) {
+    var now = Date.now();
+    mode = d.state;
+    el('headB').textContent = LABEL[d.state] || d.state;
+    el('subB').textContent = d.lastBatchAt
+      ? 'posledná dávka ' + L.predChvilou(d.lastBatchAt, now)
+      : (d.processedError ? 'stav dávky neznámy' : 'zatiaľ žiadna dávka');
+
+    var tt = L.popisTem(d), tl = tt.topics ? L.orez(tt.topics, L.MAX_TEMY, L.TEMY_TVARY) : null;
+    el('topics').innerHTML = (tl
+      ? '<div class="n">' + tt.topics.length + '</div><ul>' + tl.shown.map(function (t) { return '<li><span>' + esc(t) + '</span></li>'; }).join('') + '</ul>' + more(tl)
+      : note(tt.text))
+      + (tt.poznamka ? note(tt.poznamka) : '')
+      + age('zmerané', d.topicsAt, now);
+
+    var p = L.popisPostupu(d);
+    el('processed').innerHTML = (p.jePocet
+      ? '<div class="n">' + esc(p.text) + '</div><ul>' +
+        d.processed.map(function (x) { return '<li><span>' + esc(x.source) + '</span><em>' + x.done + '</em></li>'; }).join('') + '</ul>' +
+        (d.processedError ? note(d.processedError) : '')
+      : note(p.text));
+
+    var rt = L.popisRepozitarov(d), rl = rt === null ? L.orez(d.repos, L.MAX_REPOZITARE, L.REPOZITARE_TVARY) : null;
+    el('repos').innerHTML = (rl
+      ? '<ul>' + rl.shown.map(function (r) {
+          // Hlavný údaj je čas posledného commitu; nescommitnuté zmeny sú len poznámka vedľa.
+          return '<li><span>' + esc(r.name) + (r.dirty ? '<small>· ' + r.dirty + ' nescommitnutých zmien</small>' : '') +
+            '</span><em>' + esc(L.predChvilou(r.lastCommitAt, now)) + '</em></li>';
+        }).join('') + '</ul>' + more(rl)
+      : note(rt)) +
+      (d.repos && d.reposError ? note(d.reposError) : '') +
+      age('zmerané', d.reposAt, now);
+
+    el('foot').textContent = 'stav z ' + d.localDir + ' · ' + new Date(d.takenAt).toLocaleTimeString('sk-SK');
+  }
+
+  window.jarvis.onStav(function (s) { cur = L.mergeSnapshot(cur, s); render(cur); });
+})();
+</script>
+</body>
+</html>

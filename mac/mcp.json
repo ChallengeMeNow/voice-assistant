@@ -1,0 +1,9 @@
+{
+  "_comment": "Cesta k mac/mcp-server.ts je relativna ku cwd: demon musi spustat claude s cwd = koren repa. .env si server nacita sam (relativne k suboru).",
+  "mcpServers": {
+    "asistent": {
+      "command": "npx",
+      "args": ["tsx", "mac/mcp-server.ts"]
+    }
+  }
+}

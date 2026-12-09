@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="core" cx="50%" cy="50%" r="50%">
+      <stop offset="0%"  stop-color="#eafdff"/>
+      <stop offset="35%" stop-color="#7df0ff"/>
+      <stop offset="70%" stop-color="#22c3e6"/>
+      <stop offset="100%" stop-color="#0b6b85"/>
+    </radialGradient>
+    <radialGradient id="field" cx="50%" cy="45%" r="62%">
+      <stop offset="0%"  stop-color="#0d2233"/>
+      <stop offset="70%" stop-color="#071320"/>
+      <stop offset="100%" stop-color="#030a12"/>
+    </radialGradient>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="softglow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+  </defs>
+
+  <circle cx="256" cy="256" r="248" fill="url(#field)"/>
+  <circle cx="256" cy="256" r="246" fill="none" stroke="#123b4e" stroke-width="4"/>
+
+  <!-- vonkajsi prstenec so segmentami -->
+  <g stroke="#1fb4d4" stroke-width="12" opacity="0.55" filter="url(#glow)">
+    <circle cx="256" cy="256" r="196" fill="none" stroke-dasharray="52 20"/>
+  </g>
+
+  <!-- tenky navadzaci prstenec -->
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#2fd8f5" stroke-width="3" opacity="0.8"/>
+
+  <!-- radialne luce -->
+  <g stroke="#38e2ff" stroke-width="7" stroke-linecap="round" opacity="0.85" filter="url(#glow)">
+    <line x1="256" y1="92"  x2="256" y2="128"/>
+    <line x1="256" y1="384" x2="256" y2="420"/>
+    <line x1="92"  y1="256" x2="128" y2="256"/>
+    <line x1="384" y1="256" x2="420" y2="256"/>
+    <line x1="140" y1="140" x2="166" y2="166"/>
+    <line x1="346" y1="346" x2="372" y2="372"/>
+    <line x1="372" y1="140" x2="346" y2="166"/>
+    <line x1="166" y1="346" x2="140" y2="372"/>
+  </g>
+
+  <!-- vnutorny prstenec -->
+  <circle cx="256" cy="256" r="118" fill="none" stroke="#2bd3ef" stroke-width="10" opacity="0.95" filter="url(#glow)"/>
+
+  <!-- ziara jadra -->
+  <circle cx="256" cy="256" r="96" fill="#35d9f7" opacity="0.35" filter="url(#softglow)"/>
+
+  <!-- jadro -->
+  <circle cx="256" cy="256" r="74" fill="url(#core)" filter="url(#glow)"/>
+  <circle cx="256" cy="256" r="74" fill="none" stroke="#d7fbff" stroke-width="3" opacity="0.9"/>
+
+  <!-- trojuholnik v jadre -->
+  <path d="M256 206 L299 281 L213 281 Z" fill="none" stroke="#06384a" stroke-width="9" stroke-linejoin="round" opacity="0.75"/>
+</svg>
